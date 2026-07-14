@@ -11,9 +11,47 @@ jobs:
       - name: Checkout source repo
         uses: actions/checkout@v4
 
-      - name: Sync docs to Docusaurus repo
-        uses: YOUR_ORG/release-docs-sync-github-action@v1
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          source-folder: docs
-          destination-repo: YOUR_ORG/demo-pipe-sync-docs-docusaurus
-          token: ${{ secrets.DOCS_SYNC_TOKEN }}
+          node-version: "20"
+
+      - name: Clone destination repo
+        run: |
+          git clone \
+            --branch main \
+            --depth 1 \
+            "https://x-access-token:${{ secrets.DOCS_SYNC_TOKEN }}@github.com/${{ vars.DOCS_DESTINATION_REPO }}.git" \
+            _destination_repo
+
+      - name: Sync docs to destination
+        run: |
+          rm -rf _destination_repo/docs
+          mkdir -p _destination_repo/docs
+          cp -r docs/. _destination_repo/docs/
+
+      - name: Install dependencies
+        run: npm install
+        working-directory: _destination_repo
+
+      - name: Create Docusaurus version
+        run: |
+          VERSION="${{ github.ref_name }}"
+          VERSION="${VERSION#v}"
+          npm run docusaurus docs:version "$VERSION"
+        working-directory: _destination_repo
+
+      - name: Commit and push
+        run: |
+          VERSION="${{ github.ref_name }}"
+          VERSION="${VERSION#v}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "docs: version $VERSION from ${{ github.repository }}@${{ github.ref_name }}"
+          git push
+        working-directory: _destination_repo
