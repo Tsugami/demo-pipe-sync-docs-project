@@ -1,0 +1,19 @@
+name: Sync Docs on Release
+
+on:
+  release:
+    types: [created, edited]
+
+jobs:
+  sync-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source repo
+        uses: actions/checkout@v4
+
+      - name: Sync docs to Docusaurus repo
+        uses: YOUR_ORG/release-docs-sync-github-action@v1
+        with:
+          source-folder: docs
+          destination-repo: YOUR_ORG/demo-pipe-sync-docs-docusaurus
+          token: ${{ secrets.DOCS_SYNC_TOKEN }}
